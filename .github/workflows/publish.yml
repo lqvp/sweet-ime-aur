@@ -1,0 +1,37 @@
+name: Publish packages to the AUR
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'sweet-ime/**'
+      - 'sweet-ime-bin/**'
+      - 'scripts/publish-aur.sh'
+      - 'LICENSE'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aur-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish ${{ matrix.package }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [sweet-ime, sweet-ime-bin]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Push package repository to the AUR
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: scripts/publish-aur.sh "${{ matrix.package }}"

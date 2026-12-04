@@ -1,0 +1,15 @@
+--- a/crates/settings/src/update_ui.rs
++++ b/crates/settings/src/update_ui.rs
+@@ -31,6 +31,12 @@
+ /// Why this copy cannot update itself (Nix and other package managers).
+ fn manual_update() -> Option<String> {
+     #[cfg(not(any(windows, target_os = "macos")))]
++    if let Some(package) =
++        option_env!("SWEET_IME_PACKAGE").filter(|package| !package.is_empty())
++    {
++        return Some(format!("この環境では自動で更新できません。{package} で更新してください。"));
++    }
++    #[cfg(not(any(windows, target_os = "macos")))]
+     return update::linux_install().err();
+     #[cfg(any(windows, target_os = "macos"))]
+     None

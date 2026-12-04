@@ -1,0 +1,65 @@
+# Maintainer: Rei Mizushima <_@n8.lc>
+
+pkgname=sweet-ime-bin
+pkgver=1.4.1
+pkgrel=1
+pkgdesc='Japanese input method with live conversion and optional local AI reranking (prebuilt fcitx5 addon)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/frost-1256/sweet-ime'
+license=('MIT')
+depends=(
+  'fcitx5'
+  'gcc-libs'
+  'glib2'
+  'hicolor-icon-theme'
+  'cairo'
+  'pango'
+  'wayland'
+  'libxcb'
+  'libxkbcommon'
+  'libglvnd'
+  'libx11'
+  'libxcursor'
+  'libxi'
+  'libxrandr'
+  'fontconfig'
+  'curl'
+  'dbus'
+  'xdg-utils'
+  'libnotify'
+)
+optdepends=(
+  'noto-fonts-cjk: Japanese fonts for the settings UI'
+)
+provides=('sweet-ime')
+conflicts=('sweet-ime')
+options=('!debug')
+install=sweet-ime.install
+
+source_x86_64=(
+  "SweetIME-Linux-x86_64-${pkgver}.tar.gz::https://github.com/frost-1256/sweet-ime/releases/download/v${pkgver}/SweetIME-Linux-x86_64.tar.gz"
+)
+source_aarch64=(
+  "SweetIME-Linux-aarch64-${pkgver}.tar.gz::https://github.com/frost-1256/sweet-ime/releases/download/v${pkgver}/SweetIME-Linux-aarch64.tar.gz"
+)
+sha256sums_x86_64=(
+  '6c4550d6be0f3f4281b54c6b02a4f753ffd8f0d9f1f6b6a1e1b9dec7998864c8'
+)
+sha256sums_aarch64=(
+  'dbd0bd4274151fcb9fd7f18150adf41e895258824522c477b9b99c39f2997c4f'
+)
+
+package() {
+  cd "sweet-ime-linux-${CARCH}"
+
+  install -Dm755 files/lib/fcitx5/sweetime.so "${pkgdir}/usr/lib/fcitx5/sweetime.so"
+  install -Dm755 files/lib/fcitx5/sweetui.so "${pkgdir}/usr/lib/fcitx5/sweetui.so"
+  install -Dm755 files/bin/sweet-settings "${pkgdir}/usr/bin/sweet-settings"
+  install -Dm755 files/bin/sweet-zenz-pack "${pkgdir}/usr/bin/sweet-zenz-pack"
+
+  mkdir -p "${pkgdir}/usr/share"
+  cp -a files/share/. "${pkgdir}/usr/share/"
+
+  install -Dm644 files/share/sweet-ime/licenses/sweet-ime.txt \
+    "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}
