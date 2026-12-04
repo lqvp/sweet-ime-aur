@@ -57,7 +57,7 @@ def replace_array(text: str, name: str, values: list[str]) -> str:
     lines = "\n".join(f"  '{value}'" for value in values)
     replacement = f"{name}=(\n{lines}\n)"
     updated, count = re.subn(
-        rf"(?ms)^{re.escape(name)}=\(\n.*?\n\)",
+        rf"(?ms)^{re.escape(name)}=\(.*?\)",
         replacement,
         text,
         count=1,

@@ -27,8 +27,6 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
 
       - name: Check upstream release and edit PKGBUILDs
         id: update
@@ -48,6 +46,18 @@ jobs:
       - name: Stop when everything is current
         if: steps.update.outputs.count == '0'
         run: echo 'Both AUR packages are already at the latest upstream stable release.'
+
+      - name: Verify the upstream checksum manifest provenance
+        if: steps.update.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version=$(python3 -c "import json; print(json.load(open('updates.json'))['updates'][0]['new'])")
+          rm -rf upstream-verify
+          mkdir upstream-verify
+          gh release download "v$version" --repo frost-1256/sweet-ime --pattern SHA256SUMS --dir upstream-verify --clobber
+          gh attestation verify upstream-verify/SHA256SUMS --repo frost-1256/sweet-ime
 
       - name: Regenerate checksums and .SRCINFO
         if: steps.update.outputs.count != '0'
@@ -77,6 +87,7 @@ jobs:
           git add sweet-ime sweet-ime-bin
           git commit -m "$(cat update-title.txt)"
           if git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null 2>&1; then
+            git fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch"
             git push --force-with-lease origin "$branch"
           else
             git push origin "$branch"
