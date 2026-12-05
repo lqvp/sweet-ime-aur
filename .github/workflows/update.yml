@@ -1,0 +1,105 @@
+name: Check upstream updates
+
+on:
+  schedule:
+    # 06:17 JST every day.
+    - cron: '17 21 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Upstream version to package (default: latest stable release)'
+        required: false
+        type: string
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: aur-upstream-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update and validate packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Check upstream release and edit PKGBUILDs
+        id: update
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          args=(sweet-ime-bin --output updates.json)
+          if [ -n "$INPUT_VERSION" ]; then
+            args+=(--version "$INPUT_VERSION")
+          fi
+          python3 scripts/update_versions.py "${args[@]}"
+          count=$(python3 -c "import json; print(len(json.load(open('updates.json'))['updates']))")
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
+      - name: Stop when everything is current
+        if: steps.update.outputs.count == '0'
+        run: echo 'The AUR package is already at the latest upstream stable release.'
+
+      - name: Verify the upstream checksum manifest provenance
+        if: steps.update.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version=$(python3 -c "import json; print(json.load(open('updates.json'))['updates'][0]['new'])")
+          rm -rf upstream-verify
+          mkdir upstream-verify
+          gh release download "v$version" --repo frost-1256/sweet-ime --pattern SHA256SUMS --dir upstream-verify --clobber
+          gh attestation verify upstream-verify/SHA256SUMS --repo frost-1256/sweet-ime
+
+      - name: Regenerate checksums and .SRCINFO
+        if: steps.update.outputs.count != '0'
+        run: |
+          set -euo pipefail
+          packages=$(python3 -c "import json; print(' '.join(u['package'] for u in json.load(open('updates.json'))['updates']))")
+          scripts/refresh-srcinfo.sh --update-checksums $packages
+
+      - name: Validate updated packages in Arch Linux containers
+        if: steps.update.outputs.count != '0'
+        run: |
+          set -euo pipefail
+          packages=$(python3 -c "import json; print(' '.join(u['package'] for u in json.load(open('updates.json'))['updates']))")
+          scripts/ci-build.sh $packages
+
+      - name: Create or update the release PR
+        if: steps.update.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 scripts/render_update_pr.py
+          branch=$(cat update-branch.txt)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add sweet-ime-bin
+          git commit -m "$(cat update-title.txt)"
+          if git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null 2>&1; then
+            git fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch"
+            git push --force-with-lease origin "$branch"
+          else
+            git push origin "$branch"
+          fi
+
+          existing=$(gh pr list --head "$branch" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --title "$(cat update-title.txt)" --body-file pr-body.md
+          else
+            gh pr create --base master --head "$branch" --title "$(cat update-title.txt)" --body-file pr-body.md
+          fi
+
+          # Pull requests created with GITHUB_TOKEN do not trigger pull_request
+          # workflows, so explicitly start the validation workflow on the branch.
+          gh workflow run validate.yml --ref "$branch" || true
