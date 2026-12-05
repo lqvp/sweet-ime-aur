@@ -3,7 +3,7 @@ set -euo pipefail
 
 package=${1:?package required}
 case "$package" in
-  sweet-ime|sweet-ime-bin) ;;
+  sweet-ime-bin) ;;
   *) echo "unknown package: $package" >&2; exit 2 ;;
 esac
 

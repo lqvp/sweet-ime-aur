@@ -1,11 +1,10 @@
-name: Validate AUR packages
+name: Validate AUR package
 
 on:
   pull_request:
   push:
     branches: [master]
     paths:
-      - 'sweet-ime/**'
       - 'sweet-ime-bin/**'
       - 'scripts/**'
       - '.github/workflows/validate.yml'
@@ -16,17 +15,13 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ matrix.package }}
+    name: Build sweet-ime-bin
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        package: [sweet-ime, sweet-ime-bin]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: Build and validate in an Arch Linux container
-        run: scripts/ci-build.sh "${{ matrix.package }}"
+        run: scripts/ci-build.sh sweet-ime-bin

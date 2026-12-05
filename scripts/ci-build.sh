@@ -10,7 +10,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
 for package in "$@"; do
   case "$package" in
-    sweet-ime|sweet-ime-bin) ;;
+    sweet-ime-bin) ;;
     *) echo "unknown package: $package" >&2; exit 2 ;;
   esac
   mkdir -p "$root/.cache/aur-sources/$package"

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Update sweet-ime AUR PKGBUILD versions from upstream GitHub releases.
+"""Update the sweet-ime-bin AUR PKGBUILD from upstream GitHub releases.
 
-This script only updates versions, upstream-pinned dictionary inputs, and the
-bin package's checksum arrays. It does not regenerate .SRCINFO; use
-scripts/refresh-srcinfo.sh after it, then scripts/ci-build.sh for validation.
+This script updates the version and checksum arrays. It does not regenerate
+.SRCINFO; use scripts/refresh-srcinfo.sh after it, then scripts/ci-build.sh
+for validation.
 """
 
 from __future__ import annotations
@@ -76,44 +76,6 @@ def latest_release(version_override: str | None) -> dict:
     return json.loads(fetch_text(url))
 
 
-def release_file(tag: str, path: str) -> str:
-    return fetch_text(f"https://raw.githubusercontent.com/{UPSTREAM}/{tag}/{path}")
-
-
-def update_source_package(path: Path, release: dict) -> dict | None:
-    text = path.read_text(encoding="utf-8")
-    old_version = read_scalar(text, "pkgver")
-    tag = release["tag_name"]
-    new_version = tag.removeprefix("v")
-    if old_version == new_version:
-        return None
-
-    workflow = release_file(tag, ".github/workflows/windows.yml")
-    mozc_match = re.search(r"MOZC_REF:\s*([0-9a-f]{40})", workflow)
-    if not mozc_match:
-        raise ValueError(f"could not find MOZC_REF in upstream workflow at {tag}")
-    mozc_commit = mozc_match.group(1)
-
-    package_script = release_file(tag, "scripts/package-linux.sh")
-    sudachi_match = re.search(r'SUDACHI_VER="?([0-9]+)"?', package_script)
-    if not sudachi_match:
-        raise ValueError(f"could not find SUDACHI_VER in upstream package script at {tag}")
-    sudachi_version = sudachi_match.group(1)
-
-    text = replace_scalar(text, "pkgver", new_version)
-    text = replace_scalar(text, "pkgrel", "1")
-    text = replace_scalar(text, "_mozc_commit", mozc_commit)
-    text = replace_scalar(text, "_sudachi_version", sudachi_version)
-    path.write_text(text, encoding="utf-8")
-    return {
-        "package": "sweet-ime",
-        "old": old_version,
-        "new": new_version,
-        "mozc_commit": mozc_commit,
-        "sudachi_version": sudachi_version,
-    }
-
-
 def sha256sums_from_release(release: dict) -> dict[str, str]:
     asset = next(
         (asset for asset in release.get("assets", []) if asset.get("name") == "SHA256SUMS"),
@@ -159,7 +121,7 @@ def update_bin_package(path: Path, release: dict) -> dict | None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("packages", nargs="+", choices=["sweet-ime", "sweet-ime-bin"])
+    parser.add_argument("packages", nargs="+", choices=["sweet-ime-bin"])
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--version", help="update to this upstream version instead of latest")
     parser.add_argument("--output", type=Path, default=Path("updates.json"))
@@ -171,10 +133,7 @@ def main() -> int:
     updates = []
     for package in args.packages:
         path = args.root / package / "PKGBUILD"
-        if package == "sweet-ime":
-            update = update_source_package(path, release)
-        else:
-            update = update_bin_package(path, release)
+        update = update_bin_package(path, release)
         if update:
             update["tag"] = release["tag_name"]
             update["release_url"] = release["html_url"]

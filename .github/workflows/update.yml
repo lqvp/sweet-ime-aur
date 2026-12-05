@@ -35,7 +35,7 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          args=(sweet-ime sweet-ime-bin --output updates.json)
+          args=(sweet-ime-bin --output updates.json)
           if [ -n "$INPUT_VERSION" ]; then
             args+=(--version "$INPUT_VERSION")
           fi
@@ -45,7 +45,7 @@ jobs:
 
       - name: Stop when everything is current
         if: steps.update.outputs.count == '0'
-        run: echo 'Both AUR packages are already at the latest upstream stable release.'
+        run: echo 'The AUR package is already at the latest upstream stable release.'
 
       - name: Verify the upstream checksum manifest provenance
         if: steps.update.outputs.count != '0'
@@ -84,7 +84,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "$branch"
-          git add sweet-ime sweet-ime-bin
+          git add sweet-ime-bin
           git commit -m "$(cat update-title.txt)"
           if git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null 2>&1; then
             git fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch"
