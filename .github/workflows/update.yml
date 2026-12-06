@@ -85,7 +85,10 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "$branch"
           git add sweet-ime-bin
-          git commit -m "$(cat update-title.txt)"
+          # These exact files were already validated above. Skip the redundant
+          # pull_request validation run: github-actions[bot] PRs can require
+          # manual approval, which expires when this job auto-merges the PR.
+          git commit -m "$(cat update-title.txt)" -m "[skip ci]"
           if git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null 2>&1; then
             git fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch"
             git push --force-with-lease origin "$branch"
