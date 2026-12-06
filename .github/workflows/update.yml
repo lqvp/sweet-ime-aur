@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
 
       - name: Check upstream release and edit PKGBUILDs
         id: update
@@ -83,14 +85,39 @@ jobs:
           branch=$(cat update-branch.txt)
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          base_sha=$(git rev-parse HEAD)
+          remote_exists=''
+          remote_has_skip=''
+          package_base_changed=''
+          if git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null 2>&1; then
+            remote_exists=1
+            git fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch"
+            if git log -1 --format=%B "origin/$branch" | grep -qF '[skip ci]'; then
+              remote_has_skip=1
+            fi
+            merge_base=$(git merge-base "$base_sha" "origin/$branch")
+            if ! git diff --quiet "$merge_base" "$base_sha" -- sweet-ime-bin; then
+              package_base_changed=1
+            fi
+          fi
           git switch -c "$branch"
           git add sweet-ime-bin
-          git commit -m "$(cat update-title.txt)"
-          if git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null 2>&1; then
-            git fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch"
+          # These exact files were already validated above. Skip the redundant
+          # pull_request validation run: github-actions[bot] PRs can require
+          # manual approval, which expires when this job auto-merges the PR.
+          git commit -m "$(cat update-title.txt)" -m "[skip ci]"
+          pushed=''
+          if [ -n "$remote_exists" ] &&
+            [ -z "$remote_has_skip" ] &&
+            [ -z "$package_base_changed" ] &&
+            git diff --quiet HEAD "origin/$branch" -- sweet-ime-bin; then
+            echo "Existing update branch already contains these package changes; reusing it"
+          elif [ -n "$remote_exists" ]; then
             git push --force-with-lease origin "$branch"
+            pushed=1
           else
             git push origin "$branch"
+            pushed=1
           fi
 
           existing=$(gh pr list --head "$branch" --json number,headRepositoryOwner --jq 'map(select(.headRepositoryOwner.login == "${{ github.repository_owner }}")) | .[0].number // empty')
@@ -120,5 +147,11 @@ jobs:
             # already published. Fail the job loudly instead.
             gh workflow run publish.yml --ref master
           else
+            if [ -n "$pushed" ]; then
+              # A manual squash merge of a single-commit PR reuses the commit
+              # body, so remove the skip marker before handing the PR to a human.
+              git commit --amend -m "$(cat update-title.txt)"
+              git push --force-with-lease origin "$branch"
+            fi
             echo "::warning::Auto-merge of PR #$pr_number failed; leaving it open for manual review"
           fi
