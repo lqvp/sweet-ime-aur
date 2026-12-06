@@ -93,13 +93,32 @@ jobs:
             git push origin "$branch"
           fi
 
-          existing=$(gh pr list --head "$branch" --json number --jq '.[0].number // empty')
+          existing=$(gh pr list --head "$branch" --json number,headRepositoryOwner --jq 'map(select(.headRepositoryOwner.login == "${{ github.repository_owner }}")) | .[0].number // empty')
           if [ -n "$existing" ]; then
             gh pr edit "$existing" --title "$(cat update-title.txt)" --body-file pr-body.md
+            pr_number="$existing"
           else
-            gh pr create --base master --head "$branch" --title "$(cat update-title.txt)" --body-file pr-body.md
+            pr_number=$(gh pr create --base master --head "$branch" --title "$(cat update-title.txt)" --body-file pr-body.md | sed 's#.*/pull/##')
           fi
 
-          # Pull requests created with GITHUB_TOKEN do not trigger pull_request
-          # workflows, so explicitly start the validation workflow on the branch.
-          gh workflow run validate.yml --ref "$branch" || true
+          # The Arch container validation already ran earlier in this job, so the
+          # package is known to build. Merge the update PR straight away.
+          merged=''
+          for attempt in 1 2 3 4 5; do
+            if gh pr merge "$pr_number" --squash --delete-branch; then
+              merged=1
+              break
+            fi
+            sleep 10
+          done
+          if [ -n "$merged" ]; then
+            echo "Merged update PR #$pr_number"
+            # Pushes made with GITHUB_TOKEN do not trigger push workflows, so
+            # explicitly start the AUR publish workflow for the merge result.
+            # This must not be swallowed: if the dispatch fails, the merged
+            # version would never reach the AUR and later runs assume master is
+            # already published. Fail the job loudly instead.
+            gh workflow run publish.yml --ref master
+          else
+            echo "::warning::Auto-merge of PR #$pr_number failed; leaving it open for manual review"
+          fi

@@ -9,10 +9,10 @@ The package uses upstream binaries unmodified, so do not use the in-app Linux up
 ## Automation
 
 - `validate.yml` builds the package in a clean `archlinux:base-devel` container, installs the result, checks `.SRCINFO`, `namcap`, linked libraries, and a small settings-app smoke test.
-- `update.yml` polls upstream stable releases once a day. When a release appears, it verifies the provenance of upstream's `SHA256SUMS`, updates checksums, runs the same Arch validation, and opens an update PR.
+- `update.yml` polls upstream stable releases once a day. When a release appears, it verifies the provenance of upstream's `SHA256SUMS`, updates checksums, runs the same Arch validation, opens an update PR, merges it automatically once validation has passed, and dispatches the publish workflow.
 - `publish.yml` runs after merge to `master` and pushes `sweet-ime-bin/` to its AUR git repository when the `AUR_SSH_PRIVATE_KEY` repository secret is configured.
 
-This intentionally keeps a human merge step between automated validation and AUR publication.
+The merge is automatic because the same job already validated the package in a clean Arch container before opening the PR. If the auto-merge fails, the PR stays open for manual review.
 
 ## Local validation
 
