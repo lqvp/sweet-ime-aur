@@ -93,7 +93,7 @@ jobs:
             git push origin "$branch"
           fi
 
-          existing=$(gh pr list --head "$branch" --json number --jq '.[0].number // empty')
+          existing=$(gh pr list --head "$branch" --json number,headRepositoryOwner --jq 'map(select(.headRepositoryOwner.login == "${{ github.repository_owner }}")) | .[0].number // empty')
           if [ -n "$existing" ]; then
             gh pr edit "$existing" --title "$(cat update-title.txt)" --body-file pr-body.md
             pr_number="$existing"
@@ -115,7 +115,10 @@ jobs:
             echo "Merged update PR #$pr_number"
             # Pushes made with GITHUB_TOKEN do not trigger push workflows, so
             # explicitly start the AUR publish workflow for the merge result.
-            gh workflow run publish.yml --ref master || true
+            # This must not be swallowed: if the dispatch fails, the merged
+            # version would never reach the AUR and later runs assume master is
+            # already published. Fail the job loudly instead.
+            gh workflow run publish.yml --ref master
           else
             echo "::warning::Auto-merge of PR #$pr_number failed; leaving it open for manual review"
           fi
