@@ -6,6 +6,7 @@ on:
     branches: [master]
     paths:
       - 'sweet-ime-bin/**'
+      - 'sweet-ime-git/**'
       - 'scripts/**'
       - '.github/workflows/validate.yml'
   workflow_dispatch:
@@ -15,13 +16,19 @@ permissions:
 
 jobs:
   build:
-    name: Build sweet-ime-bin
+    name: Build ${{ matrix.package }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        package:
+          - sweet-ime-bin
+          - sweet-ime-git
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: Build and validate in an Arch Linux container
-        run: scripts/ci-build.sh sweet-ime-bin
+        run: scripts/ci-build.sh ${{ matrix.package }}

@@ -1,0 +1,128 @@
+# Maintainer: Rei Mizushima <_@n8.lc>
+
+pkgname=sweet-ime-git
+pkgver=1.6.0.r0.g31da581
+pkgrel=1
+pkgdesc='Japanese input method with live conversion and optional local AI reranking (fcitx5, built from git)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/frost-1256/sweet-ime'
+license=('MIT' 'Apache-2.0')
+depends=(
+  'fcitx5'
+  'bash'
+  'gcc-libs'
+  'glib2'
+  'hicolor-icon-theme'
+  'cairo'
+  'pango'
+  'wayland'
+  'libxcb'
+  'xcb-util-wm'
+  'libxkbcommon'
+  'libglvnd'
+  'libx11'
+  'libxcursor'
+  'libxi'
+  'libxrandr'
+  'fontconfig'
+  'curl'
+  'dbus'
+  'xdg-utils'
+  'libnotify'
+)
+makedepends=(
+  'git'
+  'rust'
+  'cmake'
+  'pkgconf'
+  'unzip'
+  'wayland-protocols'
+)
+optdepends=(
+  'noto-fonts-cjk: Japanese fonts for the settings UI'
+)
+provides=('sweet-ime')
+conflicts=('sweet-ime' 'sweet-ime-bin')
+options=('!debug')
+install=sweet-ime.install
+
+_mozc_ref=1527a4cd1217cec4611cd4bc8d46f8c66ea79e6a
+_sudachi_ver=20261015
+source=(
+  "sweet-ime::git+https://github.com/frost-1256/sweet-ime.git"
+  "mozc-${_mozc_ref}.tar.gz::https://github.com/google/mozc/archive/${_mozc_ref}.tar.gz"
+  "small_lex-${_sudachi_ver}.zip::https://sudachi.s3.ap-northeast-1.amazonaws.com/sudachidict-raw/v1/${_sudachi_ver}/small_lex.zip"
+  "core_lex-${_sudachi_ver}.zip::https://sudachi.s3.ap-northeast-1.amazonaws.com/sudachidict-raw/v1/${_sudachi_ver}/core_lex.zip"
+  "notcore_lex-${_sudachi_ver}.zip::https://sudachi.s3.ap-northeast-1.amazonaws.com/sudachidict-raw/v1/${_sudachi_ver}/notcore_lex.zip"
+)
+sha256sums=(
+  'SKIP'
+  'f90b661e03be444d6d2e123d7b51af06f72122fdb4c1aaf4c250af8a247906ed'
+  '981b78cdc532ce058b34c76cd9acd3c9a6c771cc0ce528d7de92424b21172125'
+  'e9ac06222f0ce401a0fef9b129e61e93d59e3ff395a1b037f498962ee5b8ad8b'
+  '16072d75abe6a048947aacbcecfe1ab65a200965a9f1ddb7ceab366348fa21f2'
+)
+
+pkgver() {
+  cd "$srcdir/sweet-ime"
+  git describe --long --tags | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+}
+
+prepare() {
+  mkdir -p "$srcdir/sweet-ime/third_party"
+  rm -rf "$srcdir/sweet-ime/third_party/mozc-data"
+  ln -s "$srcdir/mozc-${_mozc_ref}" "$srcdir/sweet-ime/third_party/mozc-data"
+}
+
+build() {
+  cd "$srcdir/sweet-ime"
+  export CARGO_TARGET_DIR="$srcdir/cargo-target"
+  export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$srcdir=/usr/src/debug"
+  export CARGO_PROFILE_RELEASE_DEBUG=false
+
+  cargo build --release --locked --bin sweet-dictc
+  mkdir -p data
+  "$CARGO_TARGET_DIR/release/sweet-dictc" \
+    third_party/mozc-data/src/data/dictionary_oss \
+    data/system.dict \
+    "$srcdir"
+
+  cmake -S crates/fcitx5 -B build-fcitx5 \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DSWEET_DATADIR=/usr/share/sweet-ime \
+    -DSWEET_SETTINGS:STRING=sweet-settings
+  cmake --build build-fcitx5 -j"$(nproc)"
+
+  cargo build --release --locked \
+    --bin sweet-settings \
+    --bin sweet-zenz-pack \
+    --bin sweet-server
+}
+
+package() {
+  cd "$srcdir/sweet-ime"
+  export CARGO_TARGET_DIR="$srcdir/cargo-target"
+
+  DESTDIR="$pkgdir" cmake --install build-fcitx5
+  install -Dm755 "$CARGO_TARGET_DIR/release/sweet-settings" "$pkgdir/usr/bin/sweet-settings"
+  install -Dm755 "$CARGO_TARGET_DIR/release/sweet-zenz-pack" "$pkgdir/usr/bin/sweet-zenz-pack"
+  install -Dm755 "$CARGO_TARGET_DIR/release/sweet-server" "$pkgdir/usr/bin/sweet-server"
+  install -Dm644 data/system.dict "$pkgdir/usr/share/sweet-ime/system.dict"
+  "$CARGO_TARGET_DIR/release/sweet-settings" --write-fcitx-themes "$pkgdir/usr/share/fcitx5/themes"
+  install -Dm644 crates/settings/sweet-settings.desktop "$pkgdir/usr/share/applications/sweet-settings.desktop"
+  install -Dm755 scripts/get-zenz.sh "$pkgdir/usr/share/sweet-ime/get-zenz.sh"
+
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 assets/licenses/english-words.txt "$pkgdir/usr/share/sweet-ime/licenses/english-words.txt"
+  install -Dm644 assets/licenses/sudachidict.txt "$pkgdir/usr/share/sweet-ime/licenses/sudachidict.txt"
+  install -Dm644 assets/licenses/gemoji.txt "$pkgdir/usr/share/sweet-ime/licenses/gemoji.txt"
+  install -Dm644 assets/licenses/emoji-data.txt "$pkgdir/usr/share/sweet-ime/licenses/emoji-data.txt"
+  install -Dm644 assets/licenses/lucide.txt "$pkgdir/usr/share/sweet-ime/licenses/lucide.txt"
+  install -Dm644 assets/licenses/wayland-protocols.txt "$pkgdir/usr/share/sweet-ime/licenses/wayland-protocols.txt"
+  if [ -f third_party/mozc-data/src/data/dictionary_oss/README.txt ]; then
+    install -Dm644 third_party/mozc-data/src/data/dictionary_oss/README.txt \
+      "$pkgdir/usr/share/sweet-ime/licenses/dictionary-oss.txt"
+  fi
+}

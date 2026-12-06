@@ -25,6 +25,6 @@ if [ "$update_checksums" = 1 ]; then
 fi
 
 su builder -s /bin/bash -c "export SRCDEST=/cache; cd '$work' && makepkg --printsrcinfo" > "$work/.SRCINFO.new"
-cat "$work/PKGBUILD" > "/repo/${package}/PKGBUILD"
-cat "$work/.SRCINFO.new" > "/repo/${package}/.SRCINFO"
+install -m 644 -o "$HOST_UID" -g "$HOST_GID" "$work/PKGBUILD" "/repo/${package}/PKGBUILD"
+install -m 644 -o "$HOST_UID" -g "$HOST_GID" "$work/.SRCINFO.new" "/repo/${package}/.SRCINFO"
 rm -rf "$work"

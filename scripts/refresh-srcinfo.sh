@@ -17,11 +17,13 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
 for package in "$@"; do
   case "$package" in
-    sweet-ime-bin) ;;
+    sweet-ime-bin | sweet-ime-git) ;;
     *) echo "unknown package: $package" >&2; exit 2 ;;
   esac
   mkdir -p "$root/.cache/aur-sources/$package"
   docker run --rm \
+    -e "HOST_UID=$(id -u)" \
+    -e "HOST_GID=$(id -g)" \
     -v "$root:/repo" \
     -v "$root/.cache/aur-sources/$package:/cache" \
     archlinux:base-devel \

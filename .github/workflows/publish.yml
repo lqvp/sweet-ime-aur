@@ -5,12 +5,14 @@ on:
     branches: [master]
     paths:
       - 'sweet-ime-bin/**'
+      - 'sweet-ime-git/**'
       - 'scripts/publish-aur.sh'
+      - 'scripts/create-release.sh'
       - 'LICENSE'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: aur-publish
@@ -18,7 +20,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish sweet-ime-bin
+    name: Publish AUR packages
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,6 +29,13 @@ jobs:
           persist-credentials: false
 
       - name: Push package repository to the AUR
+        id: publish
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
-        run: scripts/publish-aur.sh sweet-ime-bin
+        run: scripts/publish-aur.sh sweet-ime-bin sweet-ime-git
+
+      - name: Create GitHub Release for the published stable package
+        if: github.ref == 'refs/heads/master' && steps.publish.outputs.aur_published == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/create-release.sh sweet-ime-bin

@@ -22,7 +22,18 @@ find "/repo/${package}" -mindepth 1 -maxdepth 1 -type f \
 chown -R builder:builder "$work" /cache
 
 su builder -s /bin/bash -c "cd '$work' && makepkg --printsrcinfo" > "$work/.SRCINFO.generated"
-if ! diff -u "$work/.SRCINFO" "$work/.SRCINFO.generated"; then
+if [[ "$package" == *-git ]]; then
+  # VCS package versions are computed from the upstream clone at build time;
+  # the checked-in .SRCINFO is intentionally not regenerated for each commit.
+  sed 's/^	pkgver = .*/	pkgver = VCS/' "$work/.SRCINFO" > "$work/.SRCINFO.normalized"
+  sed 's/^	pkgver = .*/	pkgver = VCS/' "$work/.SRCINFO.generated" > "$work/.SRCINFO.generated.normalized"
+  srcinfo_a="$work/.SRCINFO.normalized"
+  srcinfo_b="$work/.SRCINFO.generated.normalized"
+else
+  srcinfo_a="$work/.SRCINFO"
+  srcinfo_b="$work/.SRCINFO.generated"
+fi
+if ! diff -u "$srcinfo_a" "$srcinfo_b"; then
   echo "${package}: .SRCINFO is not up to date" >&2
   exit 1
 fi
