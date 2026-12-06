@@ -123,5 +123,9 @@ jobs:
             # already published. Fail the job loudly instead.
             gh workflow run publish.yml --ref master
           else
-            echo "::warning::Auto-merge of PR #$pr_number failed; leaving it open for manual review"
+            # A manual squash merge of a single-commit PR reuses the commit
+            # body, so remove the skip marker before handing the PR to a human.
+            git commit --amend -m "$(cat update-title.txt)"
+            git push --force-with-lease origin "$branch"
+            echo "::warning::Auto-merge of PR #$pr_number failed; removed [skip ci] and left it open for manual review"
           fi
