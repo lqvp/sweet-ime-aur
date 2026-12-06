@@ -28,14 +28,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Push package repository to the AUR
-        id: publish
+      - name: Push the stable package repository to the AUR
+        id: publish_bin
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
-        run: scripts/publish-aur.sh sweet-ime-bin sweet-ime-git
+        run: scripts/publish-aur.sh sweet-ime-bin
 
       - name: Create GitHub Release for the published stable package
-        if: github.ref == 'refs/heads/master' && steps.publish.outputs.aur_published == 'true'
+        if: github.ref == 'refs/heads/master' && steps.publish_bin.outputs.aur_published == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: scripts/create-release.sh sweet-ime-bin
+
+      - name: Push the VCS package repository to the AUR
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: scripts/publish-aur.sh sweet-ime-git
