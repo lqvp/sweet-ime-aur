@@ -1,7 +1,7 @@
 # Maintainer: Rei Mizushima <_@n8.lc>
 
 pkgname=sweet-ime-bin
-pkgver=1.6.0
+pkgver=1.6.1
 pkgrel=1
 pkgdesc='Japanese input method with live conversion and optional local AI reranking (prebuilt fcitx5 addon)'
 arch=('x86_64' 'aarch64')
@@ -42,8 +42,8 @@ source_x86_64=(
 source_aarch64=(
   "SweetIME-Linux-aarch64-${pkgver}.tar.gz::https://github.com/frost-1256/sweet-ime/releases/download/v${pkgver}/SweetIME-Linux-aarch64.tar.gz"
 )
-sha256sums_x86_64=('379518acc0ab5691128e3199ef66ca985757b399d4fd2f96b08d74a775ebbb1e')
-sha256sums_aarch64=('70eca1104cf7876d856e5f3f1185dade66cb50e41fd197bd7a6755136eb348a1')
+sha256sums_x86_64=('af55594561564b5130f2e755314f53cede9a7243cacf35b6a269e4a52b4d5e7a')
+sha256sums_aarch64=('374037dc1e265cad0139697ada8785f3dda1069bc15515b12d7b47aeacaec36f')
 
 package() {
   cd "sweet-ime-linux-${CARCH}"
