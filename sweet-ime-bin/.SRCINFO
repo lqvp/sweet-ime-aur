@@ -1,6 +1,6 @@
 pkgbase = sweet-ime-bin
 	pkgdesc = Japanese input method with live conversion and optional local AI reranking (prebuilt fcitx5 addon)
-	pkgver = 1.6.1
+	pkgver = 2.0.0
 	pkgrel = 1
 	url = https://github.com/frost-1256/sweet-ime
 	install = sweet-ime.install
@@ -30,9 +30,9 @@ pkgbase = sweet-ime-bin
 	provides = sweet-ime
 	conflicts = sweet-ime
 	options = !debug
-	source_x86_64 = SweetIME-Linux-x86_64-1.6.1.tar.gz::https://github.com/frost-1256/sweet-ime/releases/download/v1.6.1/SweetIME-Linux-x86_64.tar.gz
-	sha256sums_x86_64 = af55594561564b5130f2e755314f53cede9a7243cacf35b6a269e4a52b4d5e7a
-	source_aarch64 = SweetIME-Linux-aarch64-1.6.1.tar.gz::https://github.com/frost-1256/sweet-ime/releases/download/v1.6.1/SweetIME-Linux-aarch64.tar.gz
-	sha256sums_aarch64 = 374037dc1e265cad0139697ada8785f3dda1069bc15515b12d7b47aeacaec36f
+	source_x86_64 = SweetIME-Linux-x86_64-2.0.0.tar.gz::https://github.com/frost-1256/sweet-ime/releases/download/v2.0.0/SweetIME-Linux-x86_64.tar.gz
+	sha256sums_x86_64 = e0ad5f30b92151b766d6700197ca9bde85fa88cb2a2eac8d0b57b6b7e13e747d
+	source_aarch64 = SweetIME-Linux-aarch64-2.0.0.tar.gz::https://github.com/frost-1256/sweet-ime/releases/download/v2.0.0/SweetIME-Linux-aarch64.tar.gz
+	sha256sums_aarch64 = 65c99da105d8b833e0f7c5daf10a3330812051326814af985e718ac62809e3b0
 
 pkgname = sweet-ime-bin
