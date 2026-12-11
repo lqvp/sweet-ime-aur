@@ -1,0 +1,115 @@
+name: Build custom pacman repository
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'sweet-ime-bin/**'
+      - 'scripts/build-repo.sh'
+      - '.github/workflows/repo.yml'
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: 'Force rebuild even if package version has not changed'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: build-sweet-ime-repo
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      target_version: ${{ steps.ver.outputs.target_version }}
+      should_build: ${{ steps.ver.outputs.should_build }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Compare PKGBUILD version with published repo
+        id: ver
+        run: |
+          PKGVER=$(sed -n 's/^pkgver=//p' sweet-ime-bin/PKGBUILD | head -n 1)
+          PKGREL=$(sed -n 's/^pkgrel=//p' sweet-ime-bin/PKGBUILD | head -n 1)
+
+          if [[ -z "${PKGVER}" || -z "${PKGREL}" ]]; then
+            echo "Failed to read pkgver/pkgrel from sweet-ime-bin/PKGBUILD"
+            exit 1
+          fi
+
+          TARGET_VERSION="${PKGVER}-${PKGREL}"
+          BUILT_VERSION=$(curl -fsSL "https://github.com/${{ github.repository }}/releases/download/repo/version.txt" 2>/dev/null | tr -d '\r\n' || echo "none")
+
+          echo "Target version: ${TARGET_VERSION}"
+          echo "Built version:  ${BUILT_VERSION}"
+          echo "target_version=${TARGET_VERSION}" >> "$GITHUB_OUTPUT"
+
+          if [[ "${{ github.event_name }}" == "push" || "${{ inputs.force_build }}" == "true" || "${TARGET_VERSION}" != "${BUILT_VERSION}" ]]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Up to date. Skipping build."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: check
+    if: needs.check.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Build sweet-ime-bin inside Arch Linux container
+        run: |
+          chmod +x scripts/build-repo.sh
+          docker run --rm \
+            -v "${PWD}:/work" \
+            archlinux:base-devel \
+            bash /work/scripts/build-repo.sh
+
+      - name: Publish packages to GitHub Release (repo tag)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="repo"
+          BUILT_VER=$(cat out/version.txt)
+          BUILD_DATE=$(date -u +"%Y-%m-%d %H:%M:%S UTC")
+
+          if ! gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release create "${TAG}" \
+              --title "Arch Linux Custom Repository (sweet-ime-bin)" \
+              --notes "Latest version: \`${BUILT_VER}\` (built ${BUILD_DATE})"
+          fi
+
+          OLD_PKGS=$(gh release view "${TAG}" --json assets --jq '.assets[].name | select(endswith(".pkg.tar.zst"))' || true)
+
+          gh release upload "${TAG}" out/*.pkg.tar.zst --clobber
+          gh release upload "${TAG}" \
+            out/sweet-ime-custom.db \
+            out/sweet-ime-custom.db.tar.zst \
+            out/sweet-ime-custom.files \
+            out/sweet-ime-custom.files.tar.zst \
+            out/version.txt \
+            --clobber
+
+          NEW_PKGS=$(cd out && ls -1 *.pkg.tar.zst)
+          for old in ${OLD_PKGS}; do
+            if ! echo "${NEW_PKGS}" | grep -qx "${old}"; then
+              echo "Removing old asset: ${old}"
+              gh release delete-asset "${TAG}" "${old}" --yes || true
+            fi
+          done
+
+          gh release edit "${TAG}" \
+            --notes "Latest version: \`${BUILT_VER}\` (built ${BUILD_DATE})"$'\n\n'"Packaged from https://github.com/frost-1256/sweet-ime"

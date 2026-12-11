@@ -8,8 +8,9 @@
 **/*.tar.xz
 **/*.zip
 
-# CI caches
+# CI caches and repo build output
 .cache/
+out/
 
 # Temporary local aliases used while bootstrapping
 /source

@@ -146,6 +146,7 @@ jobs:
             # version would never reach the AUR and later runs assume master is
             # already published. Fail the job loudly instead.
             gh workflow run publish.yml --ref master
+            gh workflow run repo.yml --ref master
           else
             if [ -n "$pushed" ]; then
               # A manual squash merge of a single-commit PR reuses the commit
