@@ -40,7 +40,7 @@ fi
 
 su builder -s /bin/bash -c "export SRCDEST=/cache; cd '$work' && makepkg -f --syncdeps --noconfirm"
 
-pkgfile=$(find "$work" -maxdepth 1 -type f -name "${package}-[0-9]*-x86_64.pkg.tar.zst" | sort | tail -n 1)
+pkgfile=$(find "$work" -maxdepth 1 -type f -name "${package}-*-x86_64.pkg.tar.zst" | sort | tail -n 1)
 if [ -z "$pkgfile" ]; then
   echo "${package}: built package not found" >&2
   exit 1
