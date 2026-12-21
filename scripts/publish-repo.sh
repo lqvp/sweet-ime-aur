@@ -27,6 +27,9 @@ gh release upload "${TAG}" \
   out/version.txt \
   --clobber
 
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+"${SCRIPT_DIR}/create-release.sh" "${package}" "" out
+
 NEW_PKGS=$(cd out && ls -1 *.pkg.tar.zst)
 for old in ${OLD_PKGS}; do
   if ! echo "${NEW_PKGS}" | grep -qx "${old}"; then
@@ -44,6 +47,3 @@ trap 'rm -f "${notes}"' EXIT
   fi
 } > "${notes}"
 gh release edit "${TAG}" --notes-file "${notes}"
-
-SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-"${SCRIPT_DIR}/create-release.sh" "${package}" "" out
