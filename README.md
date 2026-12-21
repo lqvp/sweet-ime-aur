@@ -31,8 +31,8 @@ paru -Sy sweet-ime-bin
 
 - `validate.yml` builds each package in parallel in a clean `archlinux:base-devel` container, installs the result, checks `.SRCINFO`, `namcap`, linked libraries, and a small settings-app smoke test.
 - `update.yml` polls upstream stable releases hourly. When a release appears, it verifies the provenance of upstream's `SHA256SUMS`, updates `sweet-ime-bin` checksums, runs the same Arch validation, opens an update PR, merges it automatically once validation has passed, and dispatches both the AUR publish and custom pacman repo workflows. `sweet-ime-git` is a VCS package and is not updated for normal upstream commits.
-- `repo.yml` builds `sweet-ime-bin` inside `archlinux:base-devel`, generates the `sweet-ime-custom` pacman repository database, and uploads the package and DB files to the `repo` GitHub Release.
-- `publish.yml` runs after merge to `master` and pushes each package directory to its AUR git repository when the `AUR_SSH_PRIVATE_KEY` repository secret is configured. After a successful publish, it creates an idempotent package-specific GitHub Release for `sweet-ime-bin` with tags such as `sweet-ime-bin-v1.6.0-1`. No upstream-versioned release is created for the VCS package.
+- `repo.yml` builds `sweet-ime-bin` inside `archlinux:base-devel`, generates the `sweet-ime-custom` pacman repository database, and uploads the latest package and DB files to the rolling `repo` GitHub Release. It also uploads the package artifact to an idempotent versioned GitHub Release with tags such as `sweet-ime-bin-v1.6.0-1`, so older builds remain available after the rolling repository moves forward.
+- `publish.yml` runs after merge to `master` and pushes each package directory to its AUR git repository when the `AUR_SSH_PRIVATE_KEY` repository secret is configured. No upstream-versioned release is created for the VCS package.
 
 The update PR merge is automatic because the same job already validated the package in a clean Arch container before opening the PR. If the auto-merge fails, the PR stays open for manual review.
 

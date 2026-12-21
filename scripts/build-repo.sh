@@ -58,6 +58,7 @@ cp "${REPO_NAME}.db.tar.zst" "${REPO_NAME}.db"
 cp "${REPO_NAME}.files.tar.zst" "${REPO_NAME}.files"
 
 echo "${TARGET_VERSION}" > "${OUT_DIR}/version.txt"
+echo "${TARGET_VERSION}" > "${OUT_DIR}/package-version.txt"
 
 ls -lh "${OUT_DIR}"
 echo "==> Build completed: $(cat "${OUT_DIR}/version.txt")"
