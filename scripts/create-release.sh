@@ -61,9 +61,20 @@ else
   echo "created release ${tag}"
 fi
 
+existing_assets=$(gh release view "${tag}" --json assets --jq '.assets[].name' 2>/dev/null || true)
+
 shopt -s nullglob
 assets=("${assets_dir}"/*.pkg.tar.zst)
-if ((${#assets[@]})); then
-  gh release upload "${tag}" "${assets[@]}" --clobber
-  echo "uploaded ${#assets[@]} package asset(s) to ${tag}"
+uploaded=0
+for asset in "${assets[@]}"; do
+  asset_name=${asset##*/}
+  if printf '%s\n' "${existing_assets}" | grep -qx "${asset_name}"; then
+    echo "asset ${asset_name} already exists on ${tag}; leaving it unchanged"
+    continue
+  fi
+  gh release upload "${tag}" "${asset}"
+  uploaded=$((uploaded + 1))
+done
+if ((uploaded)); then
+  echo "uploaded ${uploaded} package asset(s) to ${tag}"
 fi
