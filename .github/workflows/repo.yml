@@ -6,6 +6,8 @@ on:
     paths:
       - 'sweet-ime-bin/**'
       - 'scripts/build-repo.sh'
+      - 'scripts/publish-repo.sh'
+      - 'scripts/create-release.sh'
       - '.github/workflows/repo.yml'
   workflow_dispatch:
     inputs:
@@ -78,38 +80,15 @@ jobs:
             archlinux:base-devel \
             bash /work/scripts/build-repo.sh
 
-      - name: Publish packages to GitHub Release (repo tag)
+      - name: Publish packages to GitHub Releases
+        if: github.ref == 'refs/heads/master'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_URL: https://github.com/frost-1256/sweet-ime
         run: |
-          TAG="repo"
-          BUILT_VER=$(cat out/version.txt)
-          BUILD_DATE=$(date -u +"%Y-%m-%d %H:%M:%S UTC")
-
-          if ! gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release create "${TAG}" \
-              --title "Arch Linux Custom Repository (sweet-ime-bin)" \
-              --notes "Latest version: \`${BUILT_VER}\` (built ${BUILD_DATE})"
-          fi
-
-          OLD_PKGS=$(gh release view "${TAG}" --json assets --jq '.assets[].name | select(endswith(".pkg.tar.zst"))' || true)
-
-          gh release upload "${TAG}" out/*.pkg.tar.zst --clobber
-          gh release upload "${TAG}" \
-            out/sweet-ime-custom.db \
-            out/sweet-ime-custom.db.tar.zst \
-            out/sweet-ime-custom.files \
-            out/sweet-ime-custom.files.tar.zst \
-            out/version.txt \
-            --clobber
-
-          NEW_PKGS=$(cd out && ls -1 *.pkg.tar.zst)
-          for old in ${OLD_PKGS}; do
-            if ! echo "${NEW_PKGS}" | grep -qx "${old}"; then
-              echo "Removing old asset: ${old}"
-              gh release delete-asset "${TAG}" "${old}" --yes || true
-            fi
-          done
-
-          gh release edit "${TAG}" \
-            --notes "Latest version: \`${BUILT_VER}\` (built ${BUILD_DATE})"$'\n\n'"Packaged from https://github.com/frost-1256/sweet-ime"
+          chmod +x scripts/publish-repo.sh scripts/create-release.sh
+          scripts/publish-repo.sh \
+            sweet-ime-custom \
+            sweet-ime-bin \
+            "Arch Linux Custom Repository (sweet-ime-bin)" \
+            "Packaged from https://github.com/frost-1256/sweet-ime"
