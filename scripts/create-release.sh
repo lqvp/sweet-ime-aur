@@ -61,16 +61,23 @@ else
   echo "created release ${tag}"
 fi
 
-existing_assets=$(gh release view "${tag}" --json assets --jq '.assets[].name' 2>/dev/null || true)
+existing_assets=$(gh release view "${tag}" --json assets --jq '.assets[] | [.name, (.size | tostring), .state] | @tsv' 2>/dev/null || true)
 
 shopt -s nullglob
 assets=("${assets_dir}"/*.pkg.tar.zst)
 uploaded=0
 for asset in "${assets[@]}"; do
   asset_name=${asset##*/}
-  if printf '%s\n' "${existing_assets}" | grep -qx "${asset_name}"; then
+  existing_size=$(printf '%s\n' "${existing_assets}" | awk -F '\t' -v name="${asset_name}" '$1 == name { print $2; exit }')
+  existing_state=$(printf '%s\n' "${existing_assets}" | awk -F '\t' -v name="${asset_name}" '$1 == name { print $3; exit }')
+
+  if [[ "${existing_state}" == "uploaded" && "${existing_size}" != "0" ]]; then
     echo "asset ${asset_name} already exists on ${tag}; leaving it unchanged"
     continue
+  fi
+  if [[ -n "${existing_state}" ]]; then
+    echo "asset ${asset_name} exists on ${tag} but is incomplete; replacing it"
+    gh release delete-asset "${tag}" "${asset_name}" --yes
   fi
   gh release upload "${tag}" "${asset}"
   uploaded=$((uploaded + 1))
