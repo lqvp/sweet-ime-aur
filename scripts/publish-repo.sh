@@ -9,6 +9,12 @@ extra_notes=${4:-}
 TAG="repo"
 BUILT_VER=$(tr -d '\r\n' < out/version.txt)
 BUILD_DATE=$(date -u +"%Y-%m-%d %H:%M:%S UTC")
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
+# Preserve the immutable per-version artifact before mutating the rolling
+# repository release. If this fails, version.txt remains unchanged and the
+# next scheduled run will retry the same version.
+"${SCRIPT_DIR}/create-release.sh" "${package}" "" out
 
 if ! gh release view "${TAG}" >/dev/null 2>&1; then
   gh release create "${TAG}" \
@@ -24,11 +30,7 @@ gh release upload "${TAG}" \
   "out/${repo_name}.db.tar.zst" \
   "out/${repo_name}.files" \
   "out/${repo_name}.files.tar.zst" \
-  out/version.txt \
   --clobber
-
-SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-"${SCRIPT_DIR}/create-release.sh" "${package}" "" out
 
 NEW_PKGS=$(cd out && ls -1 *.pkg.tar.zst)
 for old in ${OLD_PKGS}; do
@@ -47,3 +49,7 @@ trap 'rm -f "${notes}"' EXIT
   fi
 } > "${notes}"
 gh release edit "${TAG}" --notes-file "${notes}"
+
+# version.txt is the completion marker used by the scheduler. Update it only
+# after every package and repository database asset has been published.
+gh release upload "${TAG}" out/version.txt --clobber
